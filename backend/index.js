@@ -95,11 +95,13 @@ app.post('/posts/:id/comments', checkId, handle(async (req, res) => {
 
 await connectDB('readit');
 
+// Fixed _ids + upsert means two servers starting at once can't both add the starter posts
+const STARTER_POSTS = [
+  { _id: '000000000000000000000001', content: 'First post on ReadIt! Everything here is anonymous — say hi 👋', anonymousName: 'TFW Bot', community: 'general', score: 3, votes: [{ voterId: 'seed-1', value: 1 }, { voterId: 'seed-2', value: 1 }, { voterId: 'seed-3', value: 1 }] },
+  { _id: '000000000000000000000002', content: 'Hot take: MongoDB is easier than SQL for your first full-stack app.', anonymousName: 'mern_enjoyer', community: 'tech', score: 1, votes: [{ voterId: 'seed-1', value: 1 }], comments: [{ text: 'Until you need joins 😅', anonymousName: 'sql_fan' }] },
+];
 if ((await Post.estimatedDocumentCount()) === 0) {
-  await Post.create([
-    { content: 'First post on ReadIt! Everything here is anonymous — say hi 👋', anonymousName: 'TFW Bot', community: 'general', score: 3, votes: [{ voterId: 'seed-1', value: 1 }, { voterId: 'seed-2', value: 1 }, { voterId: 'seed-3', value: 1 }] },
-    { content: 'Hot take: MongoDB is easier than SQL for your first full-stack app.', anonymousName: 'mern_enjoyer', community: 'tech', score: 1, votes: [{ voterId: 'seed-1', value: 1 }], comments: [{ text: 'Until you need joins 😅', anonymousName: 'sql_fan' }] },
-  ]);
+  await Post.bulkWrite(STARTER_POSTS.map(({ _id, ...doc }) => ({ updateOne: { filter: { _id }, update: { $setOnInsert: doc }, upsert: true } })));
 }
 
 app.listen(PORT, () => console.log(`ReadIt API on http://localhost:${PORT}`));
